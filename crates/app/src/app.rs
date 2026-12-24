@@ -48,6 +48,7 @@ pub fn launch(options: Options) {
         config = config.with_menu(None).with_window(
             shell::WindowBuilder::new()
                 .with_title("BirdieBeat")
+                .with_maximized(options.full)
                 .with_inner_size(shell::LogicalSize::new(w, h))
                 .with_min_inner_size(shell::LogicalSize::new(320.0, 480.0)),
         );
@@ -130,6 +131,9 @@ fn Root() -> Element {
         }
     });
 
+    #[cfg(target_os = "android")]
+    use_back_button(app);
+
     let screen = *app.screen.read();
     let empty = app.library.read().is_empty();
     let welcome = empty && !matches!(screen, Screen::Settings | Screen::Sync);
@@ -162,6 +166,31 @@ fn Root() -> Element {
             Unlock {}
         }
     }
+}
+
+/// The system Back button walks the page history, so one entry stands for "not on Today".
+#[cfg(target_os = "android")]
+fn use_back_button(mut app: App) {
+    use_future(move || async move {
+        let mut back = document::eval(
+            "window.away = false;
+             window.addEventListener('popstate', () => { if (window.away) { window.away = false; dioxus.send(true); } });
+             await new Promise(() => {});",
+        );
+        while back.recv::<bool>().await.is_ok() {
+            if !app.back() {
+                app.go(Screen::Today);
+            }
+        }
+    });
+    use_effect(move || {
+        let detail = app.club.read().is_some() || app.round.read().is_some() || app.award.read().is_some();
+        let away = detail || *app.screen.read() != Screen::Today;
+        document::eval(&format!(
+            "if ({away} && !window.away) {{ window.away = true; history.pushState(null, ''); }}
+             else if (!{away} && window.away) {{ window.away = false; history.back(); }}"
+        ));
+    });
 }
 
 fn keys(mut app: App, e: &KeyboardEvent) {

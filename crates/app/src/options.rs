@@ -13,7 +13,7 @@ Usage: birdiebeat [options] [shots file]
   --screen NAME      Open on today, clubs, rounds, awards, coach or settings.
   --open NAME        Open one club or round by name.
   --theme NAME       Use light or dark for this run.
-  --size WxH         Window size, such as 1440x900.
+  --size WxH         Window size, such as 1440x900, or full.
   --data-dir PATH    Keep data in this folder.
   --version          Print the version.
   --help             Print this help.";
@@ -27,6 +27,7 @@ pub struct Options {
     pub open: Option<String>,
     pub theme: Option<Theme>,
     pub size: Option<(f64, f64)>,
+    pub full: bool,
     pub data_dir: Option<PathBuf>,
     /// A shots file to import at start.
     pub file: Option<PathBuf>,
@@ -66,12 +67,15 @@ impl Options {
                         _ => None,
                     }
                 }
-                "--size" => {
-                    options.size = args.next().and_then(|s| {
-                        let (w, h) = s.split_once('x')?;
-                        Some((w.parse().ok()?, h.parse().ok()?))
-                    })
-                }
+                "--size" => match args.next().as_deref() {
+                    Some("full") => options.full = true,
+                    size => {
+                        options.size = size.and_then(|s| {
+                            let (w, h) = s.split_once('x')?;
+                            Some((w.parse().ok()?, h.parse().ok()?))
+                        })
+                    }
+                },
                 "--data-dir" => options.data_dir = args.next().map(PathBuf::from),
                 "--help" | "-h" => options.help = true,
                 "--version" | "-V" => options.version = true,

@@ -155,7 +155,7 @@ fn linux(video: &Path) -> Result {
 
 fn windows(video: &Path) -> Result {
     let program = package::build(None)?;
-    let _app = start(Command::new(program).args(["--demo-tour", "--size", "1240x860"]))?;
+    let _app = start(Command::new(program).args(["--demo-tour", "--size", "full"]))?;
     wait(2);
     let raw = dist().join("demo-raw.mkv");
     finish(grab(&["-f", "gdigrab", "-framerate", "30", "-draw_mouse", "0", "-i", "desktop"], &raw)?)?;
@@ -179,9 +179,13 @@ fn adb(args: &[&str]) -> Result<String> {
 
 /// Needs a running emulator or a connected device.
 fn android(video: &Path) -> Result {
-    let apk = package::run_target("android")?;
+    // A package that is already there saves building with the emulator running.
+    let built = android::apk();
+    let apk = if built.is_file() { built } else { package::run_target("android")? };
     let id = package::ID;
     adb(&["install", "-r", &apk.to_string_lossy()])?;
+    // A slow emulator reports its own launcher as stuck, which would cover the app.
+    adb(&["shell", "settings", "put", "global", "hide_error_dialogs", "1"])?;
     adb(&["shell", "am", "force-stop", id])?;
     adb(&["shell", "setprop", "debug.birdiebeat.args", "--demo-tour"])?;
     let raw = "/sdcard/birdiebeat-demo.mp4";

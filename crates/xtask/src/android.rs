@@ -33,6 +33,10 @@ fn tool(name: &str) -> Result<PathBuf> {
     found.pop().ok_or_else(|| format!("no {name} in {}", dir.display()))
 }
 
+pub fn apk() -> PathBuf {
+    dist().join(format!("BirdieBeat-{VERSION}-android-aarch64.apk"))
+}
+
 pub fn package() -> Result<PathBuf> {
     // dx reads the workspace relative to the folder it starts in.
     run(Command::new("dx").current_dir(root()).args([
@@ -54,7 +58,7 @@ pub fn package() -> Result<PathBuf> {
         "assembleRelease",
     ]))?;
     let built = project.join("app/build/outputs/apk/release/app-release-unsigned.apk");
-    let apk = dist().join(format!("BirdieBeat-{VERSION}-android-aarch64.apk"));
+    let apk = apk();
     sign(&built, &apk)?;
     Ok(apk)
 }
@@ -73,17 +77,14 @@ fn project() -> Result<PathBuf> {
 
 fn dress(main: &Path) -> Result {
     let res = main.join("res");
-    for (density, scale) in [("mdpi", 1.0), ("hdpi", 1.5), ("xhdpi", 2.0), ("xxhdpi", 3.0), ("xxxhdpi", 4.0)] {
-        let dir = res.join(format!("mipmap-{density}"));
-        let _ = fs::remove_file(dir.join("ic_launcher.webp"));
-        write(&dir.join("ic_launcher.png"), &images::png((48.0 * scale) as u32, Shape::Rounded))?;
-        write(&dir.join("ic_art.png"), &images::png((108.0 * scale) as u32, Shape::Masked))?;
+    for (density, size) in [("mdpi", 108), ("hdpi", 162), ("xhdpi", 216), ("xxhdpi", 324), ("xxxhdpi", 432)] {
+        write(&res.join(format!("mipmap-{density}/app_art.png")), &images::png(size, Shape::Masked))?;
     }
     write(
-        &res.join("mipmap-anydpi-v26/ic_launcher.xml"),
+        &res.join("mipmap-anydpi-v26/app_icon.xml"),
         br#"<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_art" />
+    <background android:drawable="@mipmap/app_art" />
     <foreground android:drawable="@android:color/transparent" />
 </adaptive-icon>
 "#,
@@ -116,8 +117,11 @@ fn dress(main: &Path) -> Result {
         if !manifest.contains(from) {
             return Err("the Android manifest from dx has changed; update android.rs".into());
         }
-        let manifest =
-            manifest.replace(from, to).replace("<application ", "<application android:allowBackup=\"false\" ").replace(
+        let manifest = manifest
+            .replace(from, to)
+            .replace("@mipmap/ic_launcher", "@mipmap/app_icon")
+            .replace("<application ", "<application android:allowBackup=\"false\" ")
+            .replace(
                 "android:name=\"dev.dioxus.main.MainActivity\"",
                 "android:windowSoftInputMode=\"adjustResize\" android:name=\"dev.dioxus.main.MainActivity\"",
             );

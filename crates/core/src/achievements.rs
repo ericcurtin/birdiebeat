@@ -227,7 +227,7 @@ pub const ALL: &[Def] = &[
     def("gain-3", F::Improvement, Bronze, "Finding Yards", "Raise a club's usual carry by 3% from its first 20 full shots", M::CarryGainPercent, 3.0),
     def("gain-8", F::Improvement, Gold, "New Engine", "Raise a club's usual carry by 8% from its first 20 full shots", M::CarryGainPercent, 8.0),
     def("strike-up-5", F::Improvement, Silver, "Better Contact", "Lift your clean-strike rate 5 points above your first 100 judged swings", M::CleanGainPoints, 5.0),
-    def("strike-up-15", F::Improvement, Platinum, "Transformed", "Lift your clean-strike rate 15 points above your first 100 judged swings", M::CleanGainPoints, 15.0),
+    def("strike-up-15", F::Improvement, Platinum, "Night and Day", "Lift your clean-strike rate 15 points above your first 100 judged swings", M::CleanGainPoints, 15.0),
     def("bests-5", F::Improvement, Bronze, "New Heights", "Beat a club's longest carry 5 times", M::PersonalBests, 5.0),
     def("bests-30", F::Improvement, Silver, "Record Breaker", "Beat a club's longest carry 30 times", M::PersonalBests, 30.0),
     def("challenge-1", F::Improvement, Bronze, "Game On", "Finish a weekly challenge", M::Challenges, 1.0),

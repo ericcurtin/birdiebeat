@@ -56,6 +56,7 @@ pub fn Awards() -> Element {
                     }
                 }
                 if !near.is_empty() {
+                    p { class: "aside near-title", "Closest to earning" }
                     ul { class: "near",
                         for s in near.into_iter().take(3) {
                             li { key: "{s.def.id}",
