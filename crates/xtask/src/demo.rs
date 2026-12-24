@@ -201,10 +201,13 @@ fn android(video: &Path) -> Result {
     adb(&["install", "-r", &apk.to_string_lossy()])?;
     // A slow emulator reports its own launcher as stuck, which would cover the app.
     adb(&["shell", "settings", "put", "global", "hide_error_dialogs", "1"])?;
+    let launch = format!("{id}/{}", android::ACTIVITY);
+    // The first start on a fresh emulator is slow, so it happens before the recording.
+    adb(&["shell", "am", "start", "-W", "-n", &launch])?;
+    wait(20);
     adb(&["shell", "am", "force-stop", id])?;
     adb(&["shell", "setprop", "debug.birdiebeat.args", "--demo-tour"])?;
     let raw = "/sdcard/birdiebeat-demo.mp4";
-    let launch = format!("{id}/{}", android::ACTIVITY);
     adb(&["shell", "am", "start", "-W", "-n", &launch])?;
     let limit = SECONDS.to_string();
     let recorded = adb(&["shell", "screenrecord", "--bit-rate", "12000000", "--time-limit", &limit, raw]);
