@@ -9,7 +9,6 @@ use crate::{
 use birdiebeat_sync::{self as portal, Client, Progress, SyncError};
 use chrono::{Duration, Local, Utc};
 use dioxus::{core::spawn_forever, prelude::*};
-use std::collections::HashSet;
 
 /// Development builds can talk to a stand-in for the portal.
 fn client() -> Client {
@@ -114,13 +113,13 @@ fn Active() -> Element {
             app.notice.set(None);
             // Counted from the start, so a failed sync also waits.
             app.edit(|s| s.settings.last_sync = Some(Utc::now()));
-            let have: HashSet<String> = app.library.peek().shots.iter().map(|s| s.session.clone()).collect();
+            let library = app.library.peek().clone();
             let (send, mut receive) = tokio::sync::mpsc::unbounded_channel();
             let task = tokio::task::spawn_blocking(move || {
                 portal::run(
                     &client(),
                     &current,
-                    |r| have.contains(&r.session()),
+                    |r| r.is_stored(&library),
                     |p| {
                         let _ = send.send(p);
                     },

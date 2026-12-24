@@ -164,13 +164,28 @@ fn windows(video: &Path) -> Result {
 
 fn macos(video: &Path) -> Result {
     let app = package::mac_app()?;
-    crate::run(Command::new("open").arg("-n").arg(&app).args(["--args", "--demo-tour", "--size", "1280x860"]))?;
-    wait(3);
     let raw = dist().join("demo-raw.mov");
-    let recorded = crate::run(Command::new("screencapture").args(["-v", "-x", "-V", &SECONDS.to_string()]).arg(&raw));
-    let _ = Command::new("osascript").args(["-e", "quit app \"BirdieBeat\""]).status();
-    recorded?;
-    encode(&raw, video, "fps=30,scale=1440:-2")
+    let limit = SECONDS.to_string();
+    // The system recorder comes first; ffmpeg covers machines where it may not record video.
+    let mut last = Ok(());
+    for own in [true, false] {
+        let _ = std::fs::remove_file(&raw);
+        let program = app.join("Contents/MacOS/birdiebeat");
+        let running = start(Command::new(program).args(["--demo-tour", "--size", "1280x860"]))?;
+        wait(3);
+        last = if own {
+            crate::run(Command::new("screencapture").args(["-v", "-x", "-V", &limit]).arg(&raw).stdin(Stdio::null()))
+        } else {
+            let screen =
+                ["-f", "avfoundation", "-framerate", "30", "-pixel_format", "nv12", "-i", "Capture screen 0:none"];
+            grab(&screen, &raw).and_then(finish)
+        };
+        drop(running);
+        if last.is_ok() && raw.is_file() {
+            return encode(&raw, video, "fps=30,scale=1440:-2");
+        }
+    }
+    last.and(Err("nothing could record the screen".into()))
 }
 
 fn adb(args: &[&str]) -> Result<String> {

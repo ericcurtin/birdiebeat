@@ -20,7 +20,7 @@ pub async fn play(mut app: App) {
     // Start on a quiet day so the rings have somewhere to go.
     let before = today() - chrono::Days::new(1);
     app.day.set(Some(before));
-    hold(3.0).await;
+    hold(6.0).await;
     app.day.set(Some(today()));
     hold(7.0).await;
 
@@ -31,7 +31,7 @@ pub async fn play(mut app: App) {
 
     for part in [".streak", ".challenges", ".recap"] {
         scroll_to(part);
-        hold(4.5).await;
+        hold(4.0).await;
     }
 
     app.go(Screen::Clubs);

@@ -14,7 +14,7 @@ use crate::{
         CSS,
     },
 };
-use birdiebeat_core::{progress, Theme};
+use birdiebeat_core::{progress, store::Store, Theme};
 use chrono::Days;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use dioxus::desktop as shell;
@@ -33,8 +33,13 @@ const INDEX: &str = r#"<!DOCTYPE html>
 </html>"#;
 
 pub fn launch(options: Options) {
-    #[allow(unused_mut)]
     let mut index = INDEX.replace("</head>", &format!("<style>{CSS}</style></head>"));
+    // The page starts in the chosen theme, so a dark app never flashes light.
+    let theme = options.theme.unwrap_or_else(|| {
+        let dir = options.data_dir.clone().unwrap_or_else(crate::files::data_dir);
+        Store::at(dir).load_state().settings.theme
+    });
+    index = index.replace("<html", &format!("<html data-theme=\"{}\"", theme_name(theme)));
     // Shows how the layout holds up with larger system text.
     #[cfg(debug_assertions)]
     if let Ok(percent) = std::env::var("BIRDIEBEAT_TEXT") {
@@ -42,6 +47,12 @@ pub fn launch(options: Options) {
     }
     #[allow(unused_mut)]
     let mut config = shell::Config::new().with_custom_index(index);
+    // Same colours as --bg in the stylesheet.
+    match theme {
+        Theme::Light => config = config.with_background_color((0xF2, 0xF4, 0xEF, 0xFF)),
+        Theme::Dark => config = config.with_background_color((0x0A, 0x10, 0x0D, 0xFF)),
+        Theme::System => {}
+    }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         let (w, h) = options.size.unwrap_or((1180.0, 820.0));
@@ -73,6 +84,14 @@ fn icon() -> Option<(u32, u32, Vec<u8>)> {
     (side > 0).then(|| (side, side, data.to_vec()))
 }
 
+fn theme_name(theme: Theme) -> &'static str {
+    match theme {
+        Theme::System => "",
+        Theme::Light => "light",
+        Theme::Dark => "dark",
+    }
+}
+
 #[component]
 fn Root() -> Element {
     let options = use_context::<Options>();
@@ -95,24 +114,8 @@ fn Root() -> Element {
         );
     });
     use_effect(move || {
-        use_future(move || async move {
-            // Keys pressed while nothing has the focus still reach the shortcuts.
-            document::eval(
-                "document.addEventListener('keydown', (e) => {
-                 const shell = document.querySelector('.shell');
-                 if (e.target !== document.body || !shell) return;
-                 shell.focus();
-                 shell.dispatchEvent(new KeyboardEvent('keydown', e));
-             });",
-            );
-        });
         let theme = app.theme.read().unwrap_or(app.state.read().settings.theme);
-        let name = match theme {
-            Theme::System => "",
-            Theme::Light => "light",
-            Theme::Dark => "dark",
-        };
-        document::eval(&format!("document.documentElement.dataset.theme = '{name}';"));
+        document::eval(&format!("document.documentElement.dataset.theme = '{}';", theme_name(theme)));
     });
     let file = use_hook(|| options.file.clone());
     use_future(move || {

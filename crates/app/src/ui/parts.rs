@@ -2,36 +2,37 @@
 use super::icons::{Glyph, Icon};
 use crate::model::{count, App, Screen};
 use birdiebeat_core::progress;
-use dioxus::{core::spawn_forever, prelude::*};
+use dioxus::{
+    core::{spawn_forever, Task},
+    prelude::*,
+};
 use std::time::Duration;
 
 /// A number that counts up to its value when it appears or changes.
 #[component]
 pub fn Count(value: f64, #[props(default = 0)] decimals: usize, #[props(default = false)] still: bool) -> Element {
     let mut shown = use_signal(|| if still { value } else { 0.0 });
-    let mut target = use_signal(|| value);
-    if *target.peek() != value {
-        target.set(value);
-    }
-    use_future(move || async move {
-        loop {
-            let (from, to) = (*shown.peek(), *target.peek());
-            if still {
-                shown.set(to);
-            } else if from != to {
-                const STEPS: u32 = 26;
-                for step in 1..=STEPS {
-                    tokio::time::sleep(Duration::from_millis(26)).await;
-                    let t = 1.0 - (1.0 - f64::from(step) / f64::from(STEPS)).powi(3);
-                    shown.set(from + (to - from) * t);
-                }
-                shown.set(to);
-            }
-            while *target.peek() == *shown.peek() {
-                tokio::time::sleep(Duration::from_millis(60)).await;
-            }
+    let mut running = use_signal(|| None::<Task>);
+    use_effect(use_reactive((&value,), move |(to,)| {
+        if let Some(task) = running.write().take() {
+            task.cancel();
         }
-    });
+        let from = *shown.peek();
+        if still || from == to {
+            shown.set(to);
+            return;
+        }
+        let task = spawn(async move {
+            const STEPS: u32 = 26;
+            for step in 1..STEPS {
+                tokio::time::sleep(Duration::from_millis(26)).await;
+                let t = 1.0 - (1.0 - f64::from(step) / f64::from(STEPS)).powi(3);
+                shown.set(from + (to - from) * t);
+            }
+            shown.set(to);
+        });
+        running.set(Some(task));
+    }));
     let text =
         if decimals == 0 { count(shown().round().max(0.0) as usize) } else { format!("{:.*}", decimals, shown()) };
     rsx! { strong { class: "count", "{text}" } }

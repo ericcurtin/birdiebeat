@@ -2,7 +2,7 @@
 //! Reads the portal's replies. Fields can be missing, or numbers can arrive as text.
 
 use crate::SyncError;
-use birdiebeat_core::{import::conversion, Club, Measure, RoundScore, Shot, StrokesGained};
+use birdiebeat_core::{import::conversion, Club, Library, Measure, RoundScore, Shot, StrokesGained};
 use chrono::{Local, NaiveDateTime, TimeZone, Timelike, Utc};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -16,6 +16,13 @@ impl Round {
     /// The id this round has when it came from a file.
     pub fn session(&self) -> String {
         Shot::session_id(self.score.start, Some(&self.score.course))
+    }
+
+    /// Already fetched, or imported from a file. A stored score counts too, because practice shots
+    /// carry no course name and some rounds have no shots at all.
+    pub fn is_stored(&self, library: &Library) -> bool {
+        let session = self.session();
+        library.scores.iter().any(|s| s.key == self.score.key) || library.shots.iter().any(|s| s.session == session)
     }
 }
 
@@ -82,11 +89,7 @@ pub fn rounds(reply: &Value) -> Result<Vec<Round>, SyncError> {
         let (Some(key), Some(start)) = (string(row, "roundKeyPlayerKey"), moment(row, "roundBegin")) else { continue };
         let stats = find("RoundScores", &key);
         let tally = |name: &str| stats.and_then(|s| number(s, name)).unwrap_or(0.0).max(0.0) as u32;
-        let share = |part: &str, whole: &str| {
-            let s = stats?;
-            let whole = number(s, whole).filter(|w| *w > 0.0)?;
-            Some((number(s, part)? / whole * 100.0).clamp(0.0, 100.0))
-        };
+        let share = |name: &str| stats.and_then(|s| number(s, name)).map(|p| p.clamp(0.0, 100.0));
         let whole = |name: &str| number(row, name).map(|v| v as i32);
         let gained = find("RoundStrokesGained", &key).map(|g| {
             let v = |name: &str| number(g, name).unwrap_or(0.0);
@@ -108,8 +111,8 @@ pub fn rounds(reply: &Value) -> Result<Vec<Round>, SyncError> {
                 total: whole("total").filter(|t| *t > 0),
                 net: whole("net"),
                 putts: stats.and_then(|s| number(s, "puttsValue")).filter(|p| *p > 0.0),
-                fairways_pct: share("fairwaysValue", "fairwaysEndValue"),
-                greens_pct: share("greensValue", "greensEndValue"),
+                fairways_pct: share("fairwaysValuePercent"),
+                greens_pct: share("greensValuePercent"),
                 eagles: tally("eagle") + tally("albatross"),
                 birdies: tally("birdie"),
                 pars: tally("par"),

@@ -102,7 +102,7 @@ fn portal(request: &Seen) -> Answer {
         }
         ("POST", "/analytics/rounds/LoadData") if signed_in => (200, vec![], json!({
             "Rounds_Rounds": [round(1), round(2), round(3)],
-            "RoundScores": [{ "roundKeyPlayerKey": "r2|p", "birdie": 2, "par": 9, "bogey": 5, "doubleBogey": 2, "puttsValue": 31, "greensValue": 9, "greensEndValue": 18 }],
+            "RoundScores": [{ "roundKeyPlayerKey": "r2|p", "birdie": 2, "par": 9, "bogey": 5, "doubleBogey": 2, "puttsValue": 31, "greensValue": 9, "greensTarget": 7, "greensValuePercent": "50.0", "greensEndValue": 100 }],
             "RoundScorecards": [],
             "RoundStrokesGained": [
                 { "roundKeyPlayerKey": "r1|p", "tee": 0, "approach": 0, "around": 0, "putting": 0, "total": 0 },
@@ -155,6 +155,7 @@ fn signs_in_and_fetches_only_missing_rounds() {
 
     let mut library = Library::default();
     assert_eq!(library.merge(out.shots.clone()).added, 2);
+    library.merge_scores(out.scores.clone());
     assert_eq!(library.merge(out.shots).added, 0);
 
     // One request at a time, a pause between them, an honest name, and nothing off the list.
@@ -173,6 +174,23 @@ fn signs_in_and_fetches_only_missing_rounds() {
     }
     let shots: Vec<_> = seen.iter().filter(|r| r.line.contains("shots")).collect();
     assert!(shots[1].at - shots[0].at >= Duration::from_millis(40));
+}
+
+#[test]
+fn a_round_without_shots_is_fetched_only_once() {
+    let mock = mock(|r, _| match r.line.contains("/shots/") {
+        true => (200, vec![], json!({ "PlayerShots": [], "PlayerShotMeasures": [] }).to_string()),
+        false => portal(r),
+    });
+    let client = client(&mock, 0);
+    let session = client.sign_in(EMAIL, PASSWORD).unwrap();
+    let mut library = Library::default();
+    for fetched in [3, 0] {
+        let out = run(&client, &session, |r| r.is_stored(&library), |_| {}).unwrap();
+        assert_eq!((out.fetched, out.stopped), (fetched, None));
+        library.merge(out.shots);
+        library.merge_scores(out.scores);
+    }
 }
 
 #[test]
