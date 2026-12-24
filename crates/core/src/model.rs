@@ -105,7 +105,7 @@ impl Shot {
         self.get(Measure::Smash).or_else(|| {
             let club = self.get(Measure::ClubSpeed)?;
             let ball = self.get(Measure::BallSpeed)?;
-            (club > 0.0).then(|| ball / club)
+            (club > 0.0).then_some(ball / club)
         })
     }
 

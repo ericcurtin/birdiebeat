@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-use crate::{model::{App, Screen}, ui::medal::Medal};
+use crate::{
+    model::{App, Screen},
+    ui::medal::Medal,
+};
 use dioxus::prelude::*;
 
 /// A first import can earn dozens at once; only the best few get a scene.

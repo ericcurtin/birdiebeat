@@ -93,20 +93,19 @@ fn Root() -> Element {
              });",
         );
     });
-    let theme = app.theme.read().unwrap_or(app.state.read().settings.theme);
     use_effect(move || {
         use_future(move || async move {
-        // Keys pressed while nothing has the focus still reach the shortcuts.
-        document::eval(
-            "document.addEventListener('keydown', (e) => {
+            // Keys pressed while nothing has the focus still reach the shortcuts.
+            document::eval(
+                "document.addEventListener('keydown', (e) => {
                  const shell = document.querySelector('.shell');
                  if (e.target !== document.body || !shell) return;
                  shell.focus();
                  shell.dispatchEvent(new KeyboardEvent('keydown', e));
              });",
-        );
-    });
-    let theme = app.theme.read().unwrap_or(app.state.read().settings.theme);
+            );
+        });
+        let theme = app.theme.read().unwrap_or(app.state.read().settings.theme);
         let name = match theme {
             Theme::System => "",
             Theme::Light => "light",
@@ -130,7 +129,6 @@ fn Root() -> Element {
             tour::play(app).await;
         }
     });
-    let _ = theme;
 
     let screen = *app.screen.read();
     let empty = app.library.read().is_empty();

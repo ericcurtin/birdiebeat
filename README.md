@@ -1,5 +1,7 @@
 # BirdieBeat
 
+**In development.** Packages and demo videos are not published yet, so those links do not work. Follow along in the [progress screenshots](https://github.com/ericcurtin/birdiebeat/releases/tag/progress).
+
 Daily rings, streaks, awards and coaching for golf simulator practice. BirdieBeat reads the shots
 file you can download from the GSPro portal and turns it into something that gets you back to the
 mat tomorrow.

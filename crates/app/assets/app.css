@@ -473,7 +473,7 @@ button > * { pointer-events: none; }
 .family { margin-top: var(--s8); }
 .family header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--s3); }
 .locked-line { margin-bottom: var(--s3); }
-.award-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s4) var(--s2); }
+.award-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: var(--s4) var(--s2); }
 .award { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: var(--s1); border-radius: var(--r-md); min-width: 0; }
 .award .medal { width: 100%; max-width: 88px; margin-bottom: var(--s1); transition: transform var(--calm) var(--settle); }
 .award b { font-size: var(--t-sm); font-weight: 600; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; max-width: 100%; }

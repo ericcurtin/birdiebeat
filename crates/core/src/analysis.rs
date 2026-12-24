@@ -157,7 +157,7 @@ pub struct ClubStats {
 
 impl ClubStats {
     pub fn clean_rate(&self) -> Option<f64> {
-        (self.judged > 0).then(|| self.clean as f64 / self.judged as f64)
+        (self.judged > 0).then_some(self.clean as f64 / self.judged as f64)
     }
 
     pub fn small_sample(&self) -> bool {
