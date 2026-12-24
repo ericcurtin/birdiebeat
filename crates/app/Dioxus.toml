@@ -1,0 +1,10 @@
+[application]
+name = "birdiebeat"
+
+[bundle]
+identifier = "io.github.ericcurtin.birdiebeat"
+publisher = "The BirdieBeat authors"
+copyright = "Apache-2.0"
+
+[android]
+min_sdk = 26

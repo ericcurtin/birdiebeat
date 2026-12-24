@@ -1,0 +1,13 @@
+/target
+/dist
+/generated
+*.png
+*.ico
+*.icns
+*.mp4
+*.apk
+*.ipa
+*.dmg
+*.deb
+*.keystore
+*.jar
