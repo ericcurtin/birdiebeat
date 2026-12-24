@@ -26,7 +26,7 @@ pub fn Clubs() -> Element {
     rsx! {
         div { class: if open.is_some() { "split open" } else { "split" },
             div { class: "split-list",
-                PageHead { title: "Clubs", sub: "{clubs.len()} clubs, {crate::model::count(shots)} swings" }
+                PageHead { title: "Clubs", sub: format!("{} club{}, {} swings", clubs.len(), if clubs.len() == 1 { "" } else { "s" }, crate::model::count(shots)) }
                 div { class: "ladder-head", "aria-hidden": "true",
                     span { "Usual carry and middle half" }
                     span { "Clean" }

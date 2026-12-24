@@ -113,7 +113,7 @@ fn look(area: Area) -> (Icon, &'static str, &'static str) {
         Area::Strike => (Icon::Strike, "strikes", "Strike"),
         Area::Direction => (Icon::Target, "swings", "Direction"),
         Area::Spread => (Icon::Spread, "minutes", "Spread"),
-        Area::Gained => (Icon::Rounds, "swings", "Strokes gained"),
+        Area::Gained => (Icon::Rounds, "loss", "Strokes gained"),
     }
 }
 

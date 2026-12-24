@@ -68,7 +68,10 @@ fn Active() -> Element {
         }
     });
     let mut email = use_signal(|| app.state.peek().settings.sync_email.clone().unwrap_or_default());
+    let first_email = use_hook(|| email.peek().clone());
     let mut password = use_signal(String::new);
+    // A new key gives an empty field after each attempt.
+    let mut attempt = use_signal(|| 0);
     let sample = *app.sample.read();
     let last = app.state.read().settings.last_sync;
     let wait = portal::wait_minutes(last, app.state.read().settings.sync_not_before, Utc::now());
@@ -80,6 +83,7 @@ fn Active() -> Element {
             return;
         }
         let (user, secret) = (email.peek().trim().to_string(), password.take());
+        attempt += 1;
         spawn_forever(async move {
             work.set(Work::SigningIn);
             app.notice.set(None);
@@ -169,10 +173,12 @@ fn Active() -> Element {
                 h2 { "Sign in to the GSPro portal" }
                 p { "Your password goes to the portal once and is never stored." }
                 label { "Email"
-                    input { r#type: "email", autocomplete: "username", autocapitalize: "none", required: true, value: "{email}", oninput: move |e| email.set(e.value()) }
+                    input { r#type: "email", autocomplete: "username", autocapitalize: "none", required: true, initial_value: "{first_email}", oninput: move |e| email.set(e.value()) }
                 }
-                label { "Password"
-                    input { r#type: "password", autocomplete: "current-password", required: true, value: "{password}", oninput: move |e| password.set(e.value()) }
+                for n in [attempt()] {
+                label { key: "{n}", "Password"
+                    input { r#type: "password", autocomplete: "current-password", required: true, oninput: move |e| password.set(e.value()) }
+                }
                 }
                 button { class: "button primary", r#type: "submit", disabled: busy,
                     if busy { span { class: "spinner", "aria-hidden": "true" } "Signing in" } else { "Sign in" }

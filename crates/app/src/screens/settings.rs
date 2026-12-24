@@ -27,11 +27,11 @@ pub fn Settings() -> Element {
         div { class: "settings",
           div { class: "stack",
             section { class: "card",
-                h2 { "Goals" }
-                p { "A new goal applies from today. Earlier days keep the goal they had." }
-                Stepper { hue: "swings", name: "Swings a day", value: goals.swings, step: 10, low: 10, high: 300, onchange: move |v| set(Goals { swings: v, ..goals }) }
-                Stepper { hue: "strikes", name: "Clean strikes a day", value: goals.clean, step: 5, low: 5, high: 200, onchange: move |v| set(Goals { clean: v, ..goals }) }
-                Stepper { hue: "minutes", name: "Practice minutes a day", value: goals.minutes, step: 5, low: 5, high: 240, onchange: move |v| set(Goals { minutes: v, ..goals }) }
+                h2 { "Daily goals" }
+                p { "New goals apply from today. Earlier days keep theirs." }
+                Stepper { hue: "swings", name: "Swings", value: goals.swings, step: 10, low: 10, high: 300, onchange: move |v| set(Goals { swings: v, ..goals }) }
+                Stepper { hue: "strikes", name: "Clean strikes", value: goals.clean, step: 5, low: 5, high: 200, onchange: move |v| set(Goals { clean: v, ..goals }) }
+                Stepper { hue: "minutes", name: "Practice minutes", value: goals.minutes, step: 5, low: 5, high: 240, onchange: move |v| set(Goals { minutes: v, ..goals }) }
                 Stepper { hue: "plain", name: "Active days a week", value: goals.days_per_week, step: 1, low: 1, high: 7, onchange: move |v| set(Goals { days_per_week: v, ..goals }) }
             }
             section { class: "card",

@@ -83,6 +83,8 @@ pub struct App {
     pub importing: Signal<bool>,
     pub notice: Signal<Option<Notice>>,
     pub unlocks: Signal<Vec<&'static Def>>,
+    /// How many awards the last import earned.
+    pub fresh_awards: Signal<usize>,
     pub theme: Signal<Option<Theme>>,
     pub reduced_motion: Signal<bool>,
     pub tour: Signal<bool>,
@@ -128,6 +130,7 @@ impl App {
             importing: Signal::new(false),
             notice: Signal::new(None),
             unlocks: Signal::new(Vec::new()),
+            fresh_awards: Signal::new(0),
             theme: Signal::new(options.theme),
             reduced_motion: Signal::new(false),
             tour: Signal::new(options.tour),
@@ -217,6 +220,8 @@ impl App {
         if celebrate && !fresh.is_empty() {
             let mut fresh = fresh;
             fresh.sort_by_key(|d| std::cmp::Reverse(d.tier));
+            self.fresh_awards.set(fresh.len());
+            fresh.truncate(crate::screens::unlock::SCENES);
             self.unlocks.set(fresh);
         }
         for award in self.state.write().awards.values_mut() {

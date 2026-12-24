@@ -142,13 +142,13 @@ fn StrikeCard() -> Element {
                 }
             }
             p { "{insight.text}" }
-            Trend {
+            if points.len() > 1 { Trend {
                 points,
                 band: insight.usual.map(|r| (r.low, r.high)),
                 band_text: insight.usual.map(|r| (percent(r.low), percent(r.high))),
                 hue: "strikes",
                 label: "Clean-strike rate by day. {insight.text}",
-            }
+            } }
         }
     }
 }

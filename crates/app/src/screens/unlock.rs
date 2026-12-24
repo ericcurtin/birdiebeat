@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-use crate::{model::App, ui::medal::Medal};
+use crate::{model::{App, Screen}, ui::medal::Medal};
 use dioxus::prelude::*;
+
+/// A first import can earn dozens at once; only the best few get a scene.
+pub const SCENES: usize = 3;
 
 /// Full-screen scene for a new award.
 #[component]
@@ -9,8 +12,10 @@ pub fn Unlock() -> Element {
     let list = app.unlocks.read().clone();
     let Some(def) = list.first().copied() else { return rsx! {} };
     let more = list.len() - 1;
+    let total = *app.fresh_awards.read();
     rsx! {
-        div { class: "unlock", role: "dialog", "aria-modal": "true", "aria-label": "Award earned: {def.title}",
+        div { class: "unlock", role: "dialog", "aria-modal": "true", "aria-label": "Award earned: {def.title}", tabindex: "-1",
+            onmounted: move |e| async move { let _ = e.set_focus(true).await; },
             div { class: "unlock-body", key: "{def.id}",
                 div { class: "unlock-medal",
                     svg { class: "rays", view_box: "0 0 240 240", "aria-hidden": "true",
@@ -28,6 +33,9 @@ pub fn Unlock() -> Element {
                     if more > 0 {
                         button { class: "button primary", autofocus: true, onclick: move |_| { app.unlocks.write().remove(0); }, "Next award ({more} more)" }
                         button { class: "button quiet", onclick: move |_| app.unlocks.set(Vec::new()), "Skip to app" }
+                    } else if total > SCENES {
+                        button { class: "button primary", autofocus: true, onclick: move |_| { app.unlocks.set(Vec::new()); app.go(Screen::Awards); }, "See all {total} new awards" }
+                        button { class: "button quiet", onclick: move |_| app.unlocks.set(Vec::new()), "Done" }
                     } else {
                         button { class: "button primary", autofocus: true, onclick: move |_| app.unlocks.set(Vec::new()), "Done" }
                     }
