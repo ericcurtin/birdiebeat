@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Records the app's own guided tour (`--demo-tour`) on the platform it runs on.
 
-use crate::{android, dist, make_dir, output, package, Result};
+use crate::{android, dist, make_dir, output, package, write, Result};
 use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -9,8 +9,12 @@ use std::{
     time::Duration,
 };
 
+/// How long the tour takes. A shorter video has lost its end.
+const TOUR: f64 = 73.0;
 /// A little longer than the tour, so its end is on the video.
-const SECONDS: u64 = 76;
+const SECONDS: u64 = 78;
+/// The recording is longer still, because the time before the app is drawn is cut off.
+const RECORDED: u64 = SECONDS + 25;
 
 /// Ends the process when it goes out of scope, also after an error.
 struct Running(Child);
@@ -19,6 +23,16 @@ impl Drop for Running {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
+    }
+}
+
+impl Running {
+    fn still_there(&mut self) -> Result {
+        match self.0.try_wait() {
+            Ok(None) => Ok(()),
+            Ok(Some(s)) => Err(format!("the app ended during the tour with {s}")),
+            Err(e) => Err(e.to_string()),
+        }
     }
 }
 
@@ -61,8 +75,8 @@ fn check(video: &Path) -> Result {
     .trim()
     .parse()
     .map_err(|_| "the video has no length".to_string())?;
-    if !(45.0..=95.0).contains(&seconds) {
-        return Err(format!("the video lasts {seconds:.0} s, expected 45 to 95 s"));
+    if !(TOUR..=95.0).contains(&seconds) {
+        return Err(format!("the video lasts {seconds:.0} s, expected {TOUR} to 95 s"));
     }
     let scenes = Command::new("ffmpeg")
         .args(["-hide_banner", "-i"])
@@ -78,10 +92,32 @@ fn check(video: &Path) -> Result {
     Ok(())
 }
 
+/// The second at which the app is drawn: the middle of the picture is light, with detail in many
+/// rows. An empty window, a desktop and a console all fail this.
+fn drawn(raw: &Path, filter: &str) -> Result<f64> {
+    const WIDTH: usize = 64;
+    const HEIGHT: usize = 48;
+    let filter = format!("{filter},fps=10,crop=iw*0.8:ih*0.6,scale={WIDTH}:{HEIGHT}:flags=area,format=gray");
+    let out = Command::new("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(raw)
+        .args(["-vf", &filter, "-f", "rawvideo", "-"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    let first = out.stdout.as_chunks::<{ WIDTH * HEIGHT }>().0.iter().position(|picture| {
+        let light = picture.iter().map(|&p| usize::from(p)).sum::<usize>() > 200 * picture.len();
+        let detail = |row: &&[u8; WIDTH]| row.iter().max().unwrap() - row.iter().min().unwrap() > 24;
+        light && picture.as_chunks().0.iter().filter(detail).count() >= HEIGHT / 4
+    });
+    // The page fades in for a moment.
+    first.map(|n| n as f64 / 10.0 + 0.3).ok_or_else(|| "the app was never drawn on the recording".into())
+}
+
 fn encode(from: &Path, to: &Path, filter: &str) -> Result {
+    let start = drawn(from, filter)?;
     crate::run(
         Command::new("ffmpeg")
-            .args(["-y", "-v", "error", "-i"])
+            .args(["-y", "-v", "error", "-ss", &start.to_string(), "-i"])
             .arg(from)
             .args([
                 "-t",
@@ -108,7 +144,7 @@ fn grab(input: &[&str], raw: &Path) -> Result<Child> {
         .args(input)
         .args([
             "-t",
-            &SECONDS.to_string(),
+            &RECORDED.to_string(),
             "-c:v",
             "libx264",
             "-preset",
@@ -137,7 +173,7 @@ fn linux(video: &Path) -> Result {
     let _screen = start(Command::new("Xvfb").args([display, "-screen", "0", "1440x900x24", "-nolisten", "tcp"]))?;
     wait(2);
     let _manager = start(Command::new("openbox").env("DISPLAY", display));
-    let _app = start(
+    let mut app = start(
         Command::new(program)
             .args(["--demo-tour", "--size", "1440x860"])
             .env("DISPLAY", display)
@@ -150,28 +186,43 @@ fn linux(video: &Path) -> Result {
         &["-f", "x11grab", "-framerate", "30", "-draw_mouse", "0", "-video_size", "1440x900", "-i", display],
         &raw,
     )?)?;
+    app.still_there()?;
     encode(&raw, video, "format=yuv420p")
+}
+
+/// The screen without the taskbar, as a crop filter.
+fn work_area() -> Result<String> {
+    let script = "Add-Type -AssemblyName System.Windows.Forms; \
+        $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; \
+        '{0}:{1}:{2}:{3}' -f $a.Width, $a.Height, $a.X, $a.Y";
+    let area = output(Command::new("powershell").args(["-NoProfile", "-Command", script]))?;
+    Ok(format!("crop={}", area.trim()))
 }
 
 fn windows(video: &Path) -> Result {
     let program = package::build(None)?;
-    let _app = start(Command::new(program).args(["--demo-tour", "--size", "full"]))?;
-    wait(2);
+    let area = work_area()?;
+    let mut app = start(Command::new(program).args(["--demo-tour", "--size", "full"]))?;
     let raw = dist().join("demo-raw.mkv");
-    finish(grab(&["-f", "gdigrab", "-framerate", "30", "-draw_mouse", "0", "-i", "desktop"], &raw)?)?;
-    encode(&raw, video, "scale=trunc(iw/2)*2:trunc(ih/2)*2")
+    let recorded = grab(&["-f", "gdigrab", "-framerate", "30", "-draw_mouse", "0", "-i", "desktop"], &raw)?;
+    let recorded = finish(recorded);
+    // Shows what covered the app, should the recording be refused.
+    write(&dist().join("demo-processes.txt"), output(Command::new("tasklist").arg("/v"))?.as_bytes())?;
+    recorded?;
+    app.still_there()?;
+    encode(&raw, video, &format!("{area},scale=trunc(iw/2)*2:trunc(ih/2)*2"))
 }
 
 fn macos(video: &Path) -> Result {
     let app = package::mac_app()?;
     let raw = dist().join("demo-raw.mov");
-    let limit = SECONDS.to_string();
+    let limit = RECORDED.to_string();
     // The system recorder comes first; ffmpeg covers machines where it may not record video.
     let mut last = Ok(());
     for own in [true, false] {
         let _ = std::fs::remove_file(&raw);
         let program = app.join("Contents/MacOS/birdiebeat");
-        let running = start(Command::new(program).args(["--demo-tour", "--size", "1280x860"]))?;
+        let mut running = start(Command::new(program).args(["--demo-tour", "--size", "1280x860"]))?;
         wait(3);
         last = if own {
             crate::run(Command::new("screencapture").args(["-v", "-x", "-V", &limit]).arg(&raw).stdin(Stdio::null()))
@@ -180,6 +231,7 @@ fn macos(video: &Path) -> Result {
                 ["-f", "avfoundation", "-framerate", "30", "-pixel_format", "nv12", "-i", "Capture screen 0:none"];
             grab(&screen, &raw).and_then(finish)
         };
+        running.still_there()?;
         drop(running);
         if last.is_ok() && raw.is_file() {
             return encode(&raw, video, "fps=30,scale=1440:-2");
@@ -189,6 +241,7 @@ fn macos(video: &Path) -> Result {
 }
 
 fn adb(args: &[&str]) -> Result<String> {
+    eprintln!("+ adb {}", args.join(" "));
     output(Command::new(android::sdk()?.join("platform-tools").join("adb")).args(args))
 }
 
@@ -209,7 +262,7 @@ fn android(video: &Path) -> Result {
     adb(&["shell", "setprop", "debug.birdiebeat.args", "--demo-tour"])?;
     let raw = "/sdcard/birdiebeat-demo.mp4";
     adb(&["shell", "am", "start", "-W", "-n", &launch])?;
-    let limit = SECONDS.to_string();
+    let limit = RECORDED.to_string();
     let recorded = adb(&["shell", "screenrecord", "--bit-rate", "12000000", "--time-limit", &limit, raw]);
     adb(&["shell", "setprop", "debug.birdiebeat.args", "''"])?;
     recorded?;
@@ -243,7 +296,7 @@ fn iphone(video: &Path) -> Result {
         .arg(&raw)
         .spawn()
         .map_err(|e| format!("simctl did not start: {e}"))?;
-    wait(SECONDS + 1);
+    wait(RECORDED);
     // The recorder only writes a complete file when it is interrupted.
     crate::run(Command::new("kill").args(["-INT", &recorder.id().to_string()]))?;
     recorder.wait().map_err(|e| e.to_string())?;

@@ -9,7 +9,7 @@ on:
         description: Which video to record
         type: choice
         default: all
-        options: [all, linux, windows, macos, iphone, android]
+        options: [all, linux, windows, windows-aarch64, macos, iphone, android]
 
 permissions:
   contents: write
@@ -36,13 +36,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: dbus-run-session -- cargo xtask demo linux
       - run: .github/publish-demo.sh
+      - &keep
+        name: Keep the recording when it was refused
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-${{ github.job }}-${{ strategy.job-index }}
+          path: |
+            dist/demo-*
+            dist/birdiebeat-demo-*
+          if-no-files-found: ignore
+          retention-days: 7
 
   windows:
-    if: contains(fromJSON('["all", "windows"]'), inputs.platform)
+    if: contains(fromJSON('["all", "windows", "windows-aarch64"]'), inputs.platform)
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest, windows-11-arm]
+        runner: ${{ fromJSON(inputs.platform == 'windows-aarch64' && '["windows-11-arm"]' || '["windows-latest", "windows-11-arm"]') }}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -58,6 +69,7 @@ jobs:
         run: Set-DisplayResolution -Width 1600 -Height 1000 -Force
       - run: cargo xtask demo windows
       - run: .github/publish-demo.sh
+      - *keep
 
   macos:
     if: contains(fromJSON('["all", "macos"]'), inputs.platform)
@@ -69,6 +81,7 @@ jobs:
       - run: command -v ffmpeg || brew install ffmpeg
       - run: cargo xtask demo macos
       - run: .github/publish-demo.sh
+      - *keep
 
   iphone:
     if: contains(fromJSON('["all", "iphone"]'), inputs.platform)
@@ -87,6 +100,7 @@ jobs:
           xcrun simctl bootstatus "$id" -b
       - run: cargo xtask demo ios-sim
       - run: .github/publish-demo.sh
+      - *keep
 
   android:
     if: contains(fromJSON('["all", "android"]'), inputs.platform)
@@ -117,5 +131,6 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: cargo xtask demo android
+          script: cargo xtask demo android || { sudo dmesg | tail -40; free -m; exit 1; }
       - run: .github/publish-demo.sh
+      - *keep
