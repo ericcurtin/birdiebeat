@@ -159,7 +159,9 @@ button > * { pointer-events: none; }
 .page {
   container: page / inline-size;
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: calc(env(safe-area-inset-top) + var(--s3)) calc(env(safe-area-inset-right) + var(--s4)) var(--s8) calc(env(safe-area-inset-left) + var(--s4));
+  /* A margin, so that scrolled text stops below the clock. */
+  margin-top: env(safe-area-inset-top);
+  padding: var(--s3) calc(env(safe-area-inset-right) + var(--s4)) var(--s8) calc(env(safe-area-inset-left) + var(--s4));
 }
 .screen { animation: enter var(--calm) var(--ease); }
 .nav {
@@ -620,7 +622,7 @@ button > * { pointer-events: none; }
 /* Tablet: a rail at the side */
 @media (min-width: 700px) {
   .shell { flex-direction: row; }
-  .page { padding: calc(env(safe-area-inset-top) + var(--s6)) calc(env(safe-area-inset-right) + var(--s6)) var(--s12) var(--s6); }
+  .page { padding: var(--s6) calc(env(safe-area-inset-right) + var(--s6)) var(--s12) var(--s6); }
   .nav { width: 96px; border-top: 0; border-right: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + var(--s6)) var(--s2) var(--s4) calc(env(safe-area-inset-left) + var(--s2)); display: flex; flex-direction: column; gap: var(--s6); overflow-y: auto; }
   .brand { display: grid; place-items: center; }
   .brand span { display: none; }
