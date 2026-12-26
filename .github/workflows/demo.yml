@@ -67,6 +67,8 @@ jobs:
         shell: powershell
         continue-on-error: true
         run: Set-DisplayResolution -Width 1600 -Height 1000 -Force
+      - name: Close the privacy page that Windows shows at the first sign-in
+        run: taskkill //F //IM WWAHost.exe || true
       - run: cargo xtask demo windows
       - run: .github/publish-demo.sh
       - *keep
