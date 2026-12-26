@@ -201,17 +201,31 @@ fn work_area() -> Result<String> {
     Ok(format!("crop={}", area.trim()))
 }
 
+/// Fails if another window covers the app.
+fn on_top(app: &Running) -> Result {
+    let script = crate::root().join("crates/xtask/src/on-top.ps1");
+    crate::run(
+        Command::new("powershell")
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(script)
+            .args(["-Id", &app.0.id().to_string()]),
+    )
+}
+
 fn windows(video: &Path) -> Result {
     let program = package::build(None)?;
     let area = work_area()?;
     let mut app = start(Command::new(program).args(["--demo-tour", "--size", "full"]))?;
     let raw = dist().join("demo-raw.mkv");
     let recorded = grab(&["-f", "gdigrab", "-framerate", "30", "-draw_mouse", "0", "-i", "desktop"], &raw)?;
+    let covered = on_top(&app);
     let recorded = finish(recorded);
     // Shows what covered the app, should the recording be refused.
     write(&dist().join("demo-processes.txt"), output(Command::new("tasklist").arg("/v"))?.as_bytes())?;
     recorded?;
     app.still_there()?;
+    covered?;
+    on_top(&app)?;
     encode(&raw, video, &format!("{area},scale=trunc(iw/2)*2:trunc(ih/2)*2"))
 }
 
@@ -253,9 +267,11 @@ fn android(video: &Path) -> Result {
     let built = android::apk();
     let apk = if built.is_file() { built } else { package::run_target("android")? };
     let id = package::ID;
-    adb(&["install", "-r", &apk.to_string_lossy()])?;
-    // A slow emulator reports its own launcher as stuck, which would cover the app.
+    // A slow emulator reports its own launcher as stuck, which would cover the app. Stopping the
+    // launcher also closes a report that is already there.
     adb(&["shell", "settings", "put", "global", "hide_error_dialogs", "1"])?;
+    adb(&["shell", "am", "force-stop", "com.google.android.apps.nexuslauncher"])?;
+    adb(&["install", "-r", &apk.to_string_lossy()])?;
     let launch = format!("{id}/{}", android::ACTIVITY);
     // The first start on a fresh emulator is slow, so it happens before the recording.
     adb(&["shell", "am", "start", "-W", "-n", &launch])?;

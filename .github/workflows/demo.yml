@@ -67,8 +67,11 @@ jobs:
         shell: powershell
         continue-on-error: true
         run: Set-DisplayResolution -Width 1600 -Height 1000 -Force
-      - name: Close the privacy page that Windows shows at the first sign-in
-        run: taskkill //F //IM WWAHost.exe || true
+      - name: Close the privacy page and the Start menu that Windows shows at the first sign-in
+        run: |
+          taskkill //F //IM WWAHost.exe || true
+          sleep 15
+          taskkill //F //IM StartMenuExperienceHost.exe || true
       - run: cargo xtask demo windows
       - run: .github/publish-demo.sh
       - *keep
@@ -132,7 +135,8 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # The default software renderer can crash the emulator during the recording.
+          emulator-options: -no-window -gpu swangle -feature -Vulkan,-GLDirectMem -no-snapshot -noaudio -no-boot-anim
           script: cargo xtask demo android || { sudo dmesg | tail -40; free -m; exit 1; }
       - run: .github/publish-demo.sh
       - *keep
