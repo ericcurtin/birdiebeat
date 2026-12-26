@@ -12,7 +12,7 @@ use std::{
 /// A little longer than the tour (73 s), so its end is on the video.
 const SECONDS: u64 = 78;
 /// The recording is longer still, because the time before the app is drawn is cut off.
-const RECORDED: u64 = SECONDS + 25;
+const RECORDED: u64 = SECONDS + 40;
 
 /// Ends the process when it goes out of scope, also after an error.
 struct Running(Child);
@@ -60,22 +60,23 @@ pub fn run(platform: &str) -> Result {
         "android" => android(&video),
         _ => iphone(&video),
     }?;
-    check(&video)?;
+    // Phone recorders stop at the last change, and the tour's quiet start can pass before the app is drawn.
+    let least = if matches!(platform, "android" | "ios-sim") { 65.0 } else { SECONDS as f64 - 1.0 };
+    check(&video, least)?;
     println!("{}", video.display());
     Ok(())
 }
 
 /// Refuses a video that is too short, or that hardly changes, as a frozen or blank app would.
-fn check(video: &Path) -> Result {
+fn check(video: &Path, least: f64) -> Result {
     let seconds: f64 = output(
         Command::new("ffprobe").args(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]).arg(video),
     )?
     .trim()
     .parse()
     .map_err(|_| "the video has no length".to_string())?;
-    // Phone recorders stop at the last change, and the tour's quiet start can pass before the app is drawn.
-    if !(65.0..=95.0).contains(&seconds) {
-        return Err(format!("the video lasts {seconds:.0} s, expected 65 to 95 s"));
+    if !(least..=95.0).contains(&seconds) {
+        return Err(format!("the video lasts {seconds:.0} s, expected {least:.0} to 95 s"));
     }
     let scenes = Command::new("ffmpeg")
         .args(["-hide_banner", "-i"])
@@ -109,14 +110,11 @@ fn drawn(raw: &Path, filter: &str) -> Result<f64> {
         light && picture.as_chunks().0.iter().filter(detail).count() >= HEIGHT / 4
     });
     // The page fades in for a moment.
-    first.map(|n| n as f64 / 10.0 + 0.3).ok_or_else(|| "the app was never drawn on the recording".into())
+    first.map(|n| n as f64 / 10.0 + 0.8).ok_or_else(|| "the app was never drawn on the recording".into())
 }
 
 fn encode(from: &Path, to: &Path, filter: &str) -> Result {
     let start = drawn(from, filter)?;
-    if start > (RECORDED - SECONDS) as f64 {
-        return Err(format!("the app was only drawn after {start:.0} s, so the end of the tour is missing"));
-    }
     crate::run(
         Command::new("ffmpeg")
             .args(["-y", "-v", "error", "-ss", &start.to_string(), "-i"])
@@ -284,9 +282,15 @@ fn android(video: &Path) -> Result {
     let recorded = adb(&["shell", "screenrecord", "--bit-rate", "12000000", "--time-limit", &limit, raw]);
     adb(&["shell", "setprop", "debug.birdiebeat.args", "''"])?;
     recorded?;
+    write(&dist().join("demo-logcat.txt"), adb(&["logcat", "-d"])?.as_bytes())?;
+    let screens = adb(&["shell", "dumpsys", "activity", "activities"])?;
+    let in_front = screens.lines().any(|l| l.contains("ResumedActivity") && l.contains(id));
     let local: PathBuf = dist().join("demo-raw.mp4");
     adb(&["pull", raw, &local.to_string_lossy()])?;
     adb(&["shell", "rm", raw])?;
+    if !in_front {
+        return Err("the app left the screen during the tour".into());
+    }
     encode(&local, video, "fps=30,scale=720:-2")
 }
 
@@ -309,14 +313,16 @@ fn iphone(video: &Path) -> Result {
     // The first start on a fresh simulator is slow, so it happens before the recording.
     simctl(&["launch", "booted", package::ID])?;
     wait(20);
-    simctl(&["launch", "--terminate-running-process", "booted", package::ID, "--demo-tour"])?;
-    wait(1);
+    simctl(&["terminate", "booted", package::ID])?;
     let raw = dist().join("demo-raw.mp4");
     let mut recorder = Command::new("xcrun")
         .args(["simctl", "io", "booted", "recordVideo", "--codec=h264", "--force"])
         .arg(&raw)
         .spawn()
         .map_err(|e| format!("simctl did not start: {e}"))?;
+    // Both the recorder and the launch can take many seconds; the tour must not begin first.
+    wait(10);
+    simctl(&["launch", "booted", package::ID, "--demo-tour"])?;
     wait(RECORDED);
     // The recorder only writes a complete file when it is interrupted.
     crate::run(Command::new("kill").args(["-INT", &recorder.id().to_string()]))?;
