@@ -9,9 +9,7 @@ use std::{
     time::Duration,
 };
 
-/// How long the tour takes. A shorter video has lost its end.
-const TOUR: f64 = 73.0;
-/// A little longer than the tour, so its end is on the video.
+/// A little longer than the tour (73 s), so its end is on the video.
 const SECONDS: u64 = 78;
 /// The recording is longer still, because the time before the app is drawn is cut off.
 const RECORDED: u64 = SECONDS + 25;
@@ -75,8 +73,9 @@ fn check(video: &Path) -> Result {
     .trim()
     .parse()
     .map_err(|_| "the video has no length".to_string())?;
-    if !(TOUR..=95.0).contains(&seconds) {
-        return Err(format!("the video lasts {seconds:.0} s, expected {TOUR} to 95 s"));
+    // Phone recorders stop at the last change, and the tour's quiet start can pass before the app is drawn.
+    if !(65.0..=95.0).contains(&seconds) {
+        return Err(format!("the video lasts {seconds:.0} s, expected 65 to 95 s"));
     }
     let scenes = Command::new("ffmpeg")
         .args(["-hide_banner", "-i"])
@@ -115,6 +114,9 @@ fn drawn(raw: &Path, filter: &str) -> Result<f64> {
 
 fn encode(from: &Path, to: &Path, filter: &str) -> Result {
     let start = drawn(from, filter)?;
+    if start > (RECORDED - SECONDS) as f64 {
+        return Err(format!("the app was only drawn after {start:.0} s, so the end of the tour is missing"));
+    }
     crate::run(
         Command::new("ffmpeg")
             .args(["-y", "-v", "error", "-ss", &start.to_string(), "-i"])
@@ -288,6 +290,9 @@ fn iphone(video: &Path) -> Result {
         "--batteryLevel",
         "100",
     ])?;
+    // The first start on a fresh simulator is slow, so it happens before the recording.
+    simctl(&["launch", "booted", package::ID])?;
+    wait(20);
     simctl(&["launch", "--terminate-running-process", "booted", package::ID, "--demo-tour"])?;
     wait(1);
     let raw = dist().join("demo-raw.mp4");
