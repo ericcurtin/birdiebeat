@@ -1,7 +1,5 @@
 # BirdieBeat
 
-**In development.** Packages and demo videos are not published yet, so those links do not work. Follow along in the [progress screenshots](https://github.com/ericcurtin/birdiebeat/releases/tag/progress).
-
 Daily rings, streaks, awards and coaching for golf simulator practice. BirdieBeat reads the shots
 file you can download from the GSPro portal and turns it into something that gets you back to the
 mat tomorrow.
@@ -73,7 +71,7 @@ until you turn it on, and you should read this first:
 If you turn it on, it runs only when you press Sync, asks for one round at a time with a pause between
 them, skips rounds you already have, waits at least 15 minutes between syncs and stops when the portal
 refuses a request. It sends its real name, reads only, and never stores your password. The session is
-kept in the system's credential store, or in the app's private storage on Android.
+kept in the system's credential store, or in the app's private storage where there is none, as on Android.
 
 Sign-in is by email and password. If you sign in to the portal with Google, use file import.
 
@@ -112,7 +110,7 @@ cargo run --release                  # run the app
 cargo run --release -- --sample      # run it with made-up rounds
 cargo test --workspace
 cargo xtask package linux            # or windows, macos, ios, ios-sim, android; written to dist/
-cargo xtask demo linux               # record the guided tour; needs ffmpeg
+cargo xtask demo linux               # record the guided tour; needs ffmpeg, Xvfb and openbox
 ```
 
 The user interface is [Dioxus](https://dioxuslabs.com) with one stylesheet. The code is split into:
