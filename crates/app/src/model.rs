@@ -65,7 +65,6 @@ pub enum Work {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Origin {
     pub top: f64,
-    pub height: f64,
 }
 
 #[derive(Clone, Copy)]

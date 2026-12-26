@@ -350,7 +350,7 @@ button > * { pointer-events: none; }
 .split.open .detail { display: block; }
 .split.open .split-list { display: none; }
 .back { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; margin-left: calc(var(--s1) * -1); padding-right: var(--s3); font-weight: 600; color: var(--ink-2); }
-.detail { animation: open var(--calm) var(--ease); }
+.detail { transform-origin: 50% var(--from-top, 40%); animation: open var(--calm) var(--ease); }
 .detail-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s3) var(--s6); margin: 0 0 var(--s4); }
 .detail-head p { color: var(--ink-2); }
 .detail-head > div { flex: 1 1 220px; min-width: 0; }
@@ -590,8 +590,9 @@ button > * { pointer-events: none; }
 .mark-beat { stroke: var(--strikes); stroke-width: 2.25; }
 
 /* Motion */
-/* Starts visible, so a slow phone never shows an empty page. */
+/* These two start visible, so a slow phone never shows an empty page. */
 @keyframes enter { from { opacity: 0.5; transform: translateY(8px); } }
+@keyframes open { from { opacity: 0.5; transform: scale(0.96); } }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes sweep { from { stroke-dashoffset: 200; } }
@@ -602,10 +603,6 @@ button > * { pointer-events: none; }
 @keyframes widen { from { transform: scaleX(0); } }
 @keyframes land { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes open {
-  from { opacity: 0.4; clip-path: inset(var(--from-top, 40%) 0 calc(100% - var(--from-top, 40%) - var(--from-height, 0px)) 0 round 14px); }
-  to { opacity: 1; clip-path: inset(0 0 0 0 round 0); }
-}
 @keyframes present { from { opacity: 0; transform: rotateY(-200deg) scale(0.4); } }
 @keyframes tilt { 0%, 100% { transform: rotateY(-14deg) rotateX(4deg); } 50% { transform: rotateY(14deg) rotateX(-4deg); } }
 @keyframes glint { 0%, 30% { transform: rotate(24deg) translateX(0); } 70%, 100% { transform: rotate(24deg) translateX(230px); } }

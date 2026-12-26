@@ -16,9 +16,9 @@ use dioxus::prelude::*;
 pub fn origin(e: &MouseEvent) -> Option<Origin> {
     let (client, element) = (e.client_coordinates(), e.element_coordinates());
     // Keyboard presses carry no position.
-    (client.y > 0.0).then_some(Origin { top: client.y - element.y, height: 72.0 })
+    (client.y > 0.0).then_some(Origin { top: client.y - element.y })
 }
 
 pub fn origin_style(origin: Option<Origin>) -> String {
-    origin.map(|o| format!("--from-top:{:.0}px;--from-height:{:.0}px", o.top.max(0.0), o.height)).unwrap_or_default()
+    origin.map(|o| format!("--from-top:{:.0}px", o.top.max(0.0))).unwrap_or_default()
 }
