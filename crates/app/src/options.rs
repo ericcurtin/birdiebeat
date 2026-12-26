@@ -45,9 +45,18 @@ impl Options {
     /// without setting them. A debug property carries them instead.
     #[cfg(target_os = "android")]
     pub fn from_env() -> Options {
-        let out = std::process::Command::new("getprop").arg("debug.birdiebeat.args").output();
-        let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
-        Options::parse(text.split_whitespace().map(str::to_string))
+        use std::ffi::{c_char, c_int, CStr};
+        extern "C" {
+            fn __system_property_get(name: *const c_char, value: *mut c_char) -> c_int;
+        }
+        // Not `getprop`: a child process can hang the start where arm64 code is translated.
+        let mut value: [c_char; 92] = [0; 92];
+        // SAFETY: a value has at most 92 bytes (PROP_VALUE_MAX), its closing zero included.
+        let text = unsafe {
+            __system_property_get(c"debug.birdiebeat.args".as_ptr(), value.as_mut_ptr());
+            CStr::from_ptr(value.as_ptr())
+        };
+        Options::parse(text.to_string_lossy().split_whitespace().map(str::to_string))
     }
 
     pub fn parse(args: impl Iterator<Item = String>) -> Options {
